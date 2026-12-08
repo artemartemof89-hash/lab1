@@ -14,3 +14,15 @@ target_include_directories(phonebook_core PUBLIC src)
 
 add_executable(phonebook src/cli/main.cpp src/cli/ConsoleUI.cpp)
 target_link_libraries(phonebook PRIVATE phonebook_core)
+
+option(BUILD_GUI "Build the Qt Widgets application" OFF)
+if(BUILD_GUI)
+    find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Sql)
+    add_executable(phonebook-gui
+        src/gui/main.cpp
+        src/gui/MainWindow.cpp
+        src/gui/ContactDialog.cpp
+        src/storage/PostgresContactRepository.cpp
+    )
+    target_link_libraries(phonebook-gui PRIVATE phonebook_core Qt6::Widgets Qt6::Sql)
+endif()
