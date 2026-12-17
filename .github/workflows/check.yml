@@ -1,0 +1,49 @@
+name: Phonebook
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: phonebook
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: local_test_only
+      PGDATABASE: phonebook
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y qt6-base-dev libqt6sql6-psql postgresql-client
+      - run: cmake -S . -B build -DBUILD_GUI=ON && cmake --build build -j2
+      - run: python3 tests/check.py
+      - name: Check Qt startup and PostgreSQL tables
+        run: |
+          ./build/phonebook-gui --storage=postgres &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..15}; do
+            kill -0 "$pid"
+            if psql -c 'SELECT * FROM phonebook_contacts LEFT JOIN phonebook_phones ON false LIMIT 0'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phonebook-ubuntu-24.04
+          path: |
+            build/phonebook
+            build/phonebook-gui
